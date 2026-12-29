@@ -1,6 +1,6 @@
 {
   "name": "@johnnywu/pi-ui-hub",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Session-routed LAN briefings and decisions for Pi",
   "type": "module",
   "license": "MIT",
