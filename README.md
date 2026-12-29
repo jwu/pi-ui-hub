@@ -1,5 +1,7 @@
 # Pi UI Hub
 
+This is a personal fork of [nantas/pi-ui-hub](https://github.com/nantas/pi-ui-hub). The npm package `@johnnywu/pi-ui-hub` follows an independent [fork-v* release line](docs/releasing.md).
+
 Pi UI Hub gives Pi sessions on one machine a shared inbox for interactive briefs and decisions. Open a card on your laptop or phone, adjust a draft, then submit a choice. Pi can keep working while the card is open. The reply wakes the session that published it, even if that session has to be resumed later.
 
 **Use a trusted network.** The default listener is `0.0.0.0`. Anyone who can reach it can read session names, project paths, roadmaps, cards, submitted choices and notes. They can also archive eligible items and submit decisions that trigger Pi turns. The browser uses plain HTTP without authentication. Keep secrets out of cards and avoid exposing the port to the internet. Set `PI_UI_HUB_HOST=127.0.0.1` before the first start for local access only.
@@ -9,8 +11,10 @@ Pi UI Hub gives Pi sessions on one machine a shared inbox for interactive briefs
 Use Node.js 24 or newer and a Node-hosted Pi installation.
 
 ```sh
-pi install git:github.com/jwu/pi-ui-hub@v0.3.3
+pi install npm:@johnnywu/pi-ui-hub
 ```
+
+If you installed this fork from Git, replace its `git:github.com/jwu/pi-ui-hub` entry in `settings.json` with `npm:@johnnywu/pi-ui-hub` and run `pi install npm:@johnnywu/pi-ui-hub`. Keep only one source enabled. Your existing hub state stays in the same directory.
 
 1. Start Pi or run `/reload`. Type `/ui` to see the daemon PID, the current session's counts and available inbox URLs.
 2. Ask Pi to “Use present_ui to compare the release options and let me choose a date.” The bundled [authoring skill](skills/pi-ui-hub/SKILL.md) explains how to build a card.
@@ -43,7 +47,7 @@ One detached Node process serves each state directory and survives Pi shutdown. 
 | `PI_UI_HUB_PORT` | Pin a port without fallback. Use `0` for an OS-assigned port. |
 | `PI_UI_HUB_HOST` | Override the bind address. Use `127.0.0.1` for loopback or `0.0.0.0` for LAN access. |
 
-Existing clients reuse a healthy compatible daemon. When an upgraded extension detects an older daemon from the same state directory lacking required capabilities, it stops that verified PID with `SIGTERM` and restarts the daemon automatically. To change settings manually, close Pi sessions using that directory, verify the PID reported by `/ui` still belongs to the hub, then send that process SIGTERM (`kill -TERM <pid>` on Unix). The next session starts it again. Active sessions reconnect automatically. For removal, run `pi remove git:github.com/jwu/pi-ui-hub@v0.3.3` and stop the daemon separately.
+Existing clients reuse a healthy compatible daemon. When an upgraded extension detects an older daemon from the same state directory lacking required capabilities, it stops that verified PID with `SIGTERM` and restarts the daemon automatically. To change settings manually, close Pi sessions using that directory, verify the PID reported by `/ui` still belongs to the hub, then send that process SIGTERM (`kill -TERM <pid>` on Unix). The next session starts it again. Active sessions reconnect automatically. For removal, run `pi remove npm:@johnnywu/pi-ui-hub` and stop the daemon separately.
 
 Roadmaps, cards and receipts remain on disk. Archiving changes visibility and keeps links valid. The first start indexes existing records. Later starts reuse the index and load large bodies on demand. Protect the state directory and its backups, including the local management key in `daemon.json`. See the [protocol and session contract](docs/contract.md) for recovery, isolation and delivery semantics.
 
