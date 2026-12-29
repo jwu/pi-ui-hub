@@ -99,6 +99,41 @@ function makeUiHarness(toolsExpanded = false) {
   };
 }
 
+test('collapsed and repeated limited paints skip hidden items until the summary changes', () => {
+  const harness = makeUiHarness();
+  const overlay = new UiHubOverlay(harness.uiCtx, { maxVisibleItems: 1, supportsHyperlinks: () => true });
+  const first = makeItem(1, 'brief', '首条');
+  const hidden = makeItem(2, 'decision', '待决定');
+  let reads = 0;
+  Object.defineProperties(hidden, {
+    uid: { get() { reads++; return 'uid-2'; } },
+    kind: { get() { reads++; return 'decision'; } },
+  });
+  overlay.updateSummary(makeSummary([first, hidden]), sampleInfo);
+  const paint = () => stripTerminalSequences(harness.mounted!.render(80).join('\n'));
+  overlay.toggleCollapse();
+  reads = 0;
+  assert.match(paint(), /已折叠/);
+  assert.equal(reads, 0);
+  overlay.toggleCollapse();
+  assert.match(paint(), /1 待决策）/);
+  reads = 0;
+  assert.match(paint(), /1 待决策）/);
+  assert.equal(reads, 0);
+  harness.setToolsExpanded(true);
+  assert.match(paint(), /待决定/);
+  harness.setToolsExpanded(false);
+  overlay.markReadInTurn(hidden, sampleInfo);
+  assert.match(paint(), /1 已读）/);
+  overlay.updateSummary(makeSummary([first, hidden]), sampleInfo);
+  assert.match(paint(), /1 待决策）/);
+  overlay.forgetRead(hidden.uid);
+  overlay.updateSummary(makeSummary([first]), sampleInfo);
+  assert.doesNotMatch(paint(), /未显示/);
+  overlay.dispose();
+  assert.deepEqual(overlay.render(harness.theme, 80), []);
+});
+
 test('UiHubOverlay renders Chinese tree with dedicated OSC-8 click tags and no raw URLs', () => {
   const harness = makeUiHarness();
   const overlay = new UiHubOverlay(harness.uiCtx, { supportsHyperlinks: () => true });

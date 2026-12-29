@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.3] - 2026-12-29
+
+- Skip hidden roadmap rows and reuse visible lines and overflow counts when redrawing the overlay.
+
 ## [0.3.2] - 2026-12-23
 
 - Add optional host-rendered `links` (`{ label, url, group?, note? }`, strictly `http://` or `https://`) to `present_ui`, rendered above the card iframe with automatic `card-links` daemon capability upgrade.

@@ -46,12 +46,14 @@ export class UiHubOverlay {
   private summary: Summary | undefined;
   private info: DaemonInfo | undefined;
   private readonly recentlyRead = new Map<string, SummaryItem>();
+  private rows?: DisplayRow[];
+  private overflowText?: string;
   private readonly maxVisibleItems: number;
   private readonly supportsHyperlinks: () => boolean;
 
   constructor(uiCtx?: ExtensionUIContext, options: UiHubOverlayOptions = {}) {
     this.uiCtx = uiCtx;
-    this.maxVisibleItems = options.maxVisibleItems ?? MAX_VISIBLE_ITEMS;
+    this.maxVisibleItems = Math.max(1, Math.trunc(options.maxVisibleItems ?? MAX_VISIBLE_ITEMS));
     this.supportsHyperlinks = options.supportsHyperlinks ?? (() => getCapabilities().hyperlinks);
   }
 
@@ -114,23 +116,29 @@ export class UiHubOverlay {
     this.summary = undefined;
     this.info = undefined;
     this.recentlyRead.clear();
+    this.rows = undefined;
+    this.overflowText = undefined;
+  }
+
+  private activeItems(): SummaryItem[] {
+    return Array.isArray(this.summary?.items) ? this.summary.items : [];
   }
 
   private collectRows(): DisplayRow[] {
-    const activeItems = Array.isArray(this.summary?.items) ? this.summary.items : [];
-    const activeUids = new Set(activeItems.map(item => item.uid));
-    const rows: DisplayRow[] = activeItems.map(item => ({ item, readThisTurn: false }));
-    const readItems = [...this.recentlyRead.values()].reverse();
-    for (const item of readItems) {
-      if (!activeUids.has(item.uid)) rows.push({ item, readThisTurn: true });
+    const rows: DisplayRow[] = this.activeItems().map(item => ({ item, readThisTurn: false }));
+    for (const item of [...this.recentlyRead.values()].reverse()) {
+      rows.push({ item, readThisTurn: true });
     }
     return rows;
   }
 
   private sync(): void {
+    // updateSummary and markReadInTurn keep the two collections disjoint.
+    // Only cache data, so theme, links, width and tool expansion stay live.
+    this.rows = undefined;
+    this.overflowText = undefined;
     if (!this.uiCtx) return;
-    const rows = this.collectRows();
-    if (rows.length === 0 || !this.info) {
+    if ((!this.activeItems().length && !this.recentlyRead.size) || !this.info) {
       this.uiCtx.setWidget(WIDGET_KEY, undefined);
       this.widgetRegistered = false;
       this.tui = undefined;
@@ -165,8 +173,8 @@ export class UiHubOverlay {
   }
 
   render(theme: Theme, width: number): string[] {
-    const rows = this.collectRows();
-    if (rows.length === 0 || !this.info || width <= 0) return [];
+    const count = this.activeItems().length + this.recentlyRead.size;
+    if (!count || !this.info || width <= 0) return [];
     const info = this.info;
     const summary = this.summary ?? { pendingDecisions: 0, unreadBriefs: 0, items: [] };
     const activeCount = summary.pendingDecisions + summary.unreadBriefs;
@@ -181,7 +189,7 @@ export class UiHubOverlay {
       if (summary.unreadBriefs > 0) parts.push(`${summary.unreadBriefs} 未读简报`);
       headingText = `UI Hub (${activeCount}) · ${parts.join(' · ')}`;
     } else {
-      headingText = `UI Hub (0) · 本轮已读 ${rows.length}`;
+      headingText = `UI Hub (0) · 本轮已读 ${count}`;
     }
     const heading = truncateToWidth(
       `${theme.fg(headingColor, headingIcon)} ${theme.fg(headingColor, headingText)}`,
@@ -197,36 +205,40 @@ export class UiHubOverlay {
       ];
     }
 
+    const rows = this.rows ??= this.collectRows();
     const expanded = this.uiCtx?.getToolsExpanded?.() === true;
-    const limit = expanded ? rows.length : Math.max(1, this.maxVisibleItems);
-    const visible = rows.slice(0, limit);
-    const hidden = rows.slice(limit);
+    const limit = expanded ? rows.length : Math.min(rows.length, this.maxVisibleItems);
 
     const lines: string[] = [heading];
     const osc8 = this.supportsHyperlinks();
 
-    for (let i = 0; i < visible.length; i++) {
-      const row = visible[i];
-      const isLast = hidden.length === 0 && i === visible.length - 1;
+    for (let i = 0; i < limit; i++) {
+      const row = rows[i];
+      const isLast = i === rows.length - 1;
       lines.push(this.formatRow(row, info, theme, width, isLast ? '└─' : '├─', osc8));
     }
 
-    if (hidden.length > 0) {
-      const hiddenDecisions = hidden.filter(r => !r.readThisTurn && r.item.kind === 'decision').length;
-      const hiddenBriefs = hidden.filter(r => !r.readThisTurn && r.item.kind === 'brief').length;
-      const hiddenRead = hidden.filter(r => r.readThisTurn).length;
-      const parts: string[] = [];
-      if (hiddenDecisions > 0) parts.push(`${hiddenDecisions} 待决策`);
-      if (hiddenBriefs > 0) parts.push(`${hiddenBriefs} 未读简报`);
-      if (hiddenRead > 0) parts.push(`${hiddenRead} 已读`);
-      const overflowText = parts.length > 0
-        ? `+${hidden.length} 条未显示（${parts.join('、')}）`
-        : `+${hidden.length} 条未显示`;
+    if (limit < rows.length) {
+      const overflowText = this.overflowText ??= this.formatOverflow(rows.slice(limit));
       lines.push(truncateToWidth(`${theme.fg('dim', '└─')} ${theme.fg('dim', overflowText)}`, width, '…'));
     }
 
     lines.push('');
     return lines;
+  }
+
+  private formatOverflow(hidden: DisplayRow[]): string {
+    let decisions = 0, briefs = 0, read = 0;
+    for (const row of hidden) {
+      if (row.readThisTurn) read++;
+      else if (row.item.kind === 'decision') decisions++;
+      else briefs++;
+    }
+    const parts: string[] = [];
+    if (decisions) parts.push(`${decisions} 待决策`);
+    if (briefs) parts.push(`${briefs} 未读简报`);
+    if (read) parts.push(`${read} 已读`);
+    return `+${hidden.length} 条未显示（${parts.join('、')}）`;
   }
 
   private formatRow(
