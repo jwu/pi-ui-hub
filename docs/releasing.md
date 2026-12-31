@@ -16,16 +16,18 @@ npm run typecheck
 npm test
 npm pack --dry-run
 git status --short
-npm whoami
 gh auth status
-git push origin main
-GITHUB_TOKEN="$(gh auth token)" npm run release -- --no-ci --dry-run
 ```
 
-Check the proposed version, repository and notes before publishing.
+After approval, push `main` without tagging. Pushes do not publish. In `jwu/pi-ui-hub`, manually run [Release](../.github/workflows/release.yml) on `main`. Confirm npm trusts this repository and `release.yml` for `@johnnywu/pi-ui-hub` before previewing.
+
+1. **Check**. The default `mode=check` runs type checking, tests and `npm pack --dry-run`.
+2. **Preview**. Select `mode=preview` for a semantic-release dry run with npm OIDC. Review the repository, proposed version and notes.
+3. **Publish**. With approval, select `mode=publish` on the same SHA. Repeat the preview if `main` has advanced.
+
+Verify the published version, dist-tags and GitHub release.
 
 ```sh
-GITHUB_TOKEN="$(gh auth token)" npm run release -- --no-ci
 npm view @johnnywu/pi-ui-hub version dist-tags
 gh release list --repo jwu/pi-ui-hub --limit 3
 ```
