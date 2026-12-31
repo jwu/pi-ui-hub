@@ -41,7 +41,8 @@ function context(cwd: string, sessionManager: SessionManager) {
   const theme = fakeTheme();
   let component: Component | undefined;
   const capture = () => {
-    widgets.push(component ? [...component.render(100)] : undefined);
+    // Leave room for the full title and plain URL on terminals without OSC 8.
+    widgets.push(component ? [...component.render(120)] : undefined);
   };
   const tui = {
     requestRender() { capture(); },
